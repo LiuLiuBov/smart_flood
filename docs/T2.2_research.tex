@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+\title{\textbf{Extended Literature Study for T2.2}}
+\author{SMART\_FLOOD}
+\date{June 2026}
+
+\newcommand{\HAND}{\mathrm{HAND}}
+
+\begin{document}
+\maketitle
+
+\tableofcontents
+
+\section{Introduction}
+\label{sec:intro}
+
+SW1 must establish, per river reach, a high-accuracy \emph{Inundation Area-River
+Stage Relationship} (IARSR) by efficiently combining a single-date DTM with a
+time series of satellite imagery, and must \emph{assign confidence levels}
+distinguishing easy-to-classify from complicated cases. Because classification
+accuracy depends on local land cover and riverbank characteristics, the method
+must be adaptable to varying conditions. These requirements structure this
+survey.
+
+\paragraph{Data available.} (1) A DTM from which a water level can be extracted
+for one instant; (2) hourly water-level measurements at specific gauge points;
+(3) Sentinel-1 and Sentinel-2 at their native temporal resolution.
+
+\paragraph{The four guiding questions.}
+\begin{enumerate}[label=Q\arabic*.,leftmargin=2.6em]
+  \item Are there ready-to-use solutions for extracting inundated areas from
+        S2/S1? (\S\ref{sec:extract})
+  \item Is it realistic to aim for \emph{unsupervised sub-pixel} water
+        classification? (\S\ref{sec:subpixel})
+  \item Are there good examples of refining an S2-based coastline using a VHR
+        DTM? (\S\ref{sec:refine})
+  \item Are there good examples of establishing an inundation-area\,/\,water-level
+        relationship with a similar dataset - at gauges, and between gauges,
+        possibly with DTM-based simulation? (\S\ref{sec:iarsr})
+\end{enumerate}
+
+\section{Q1 - Ready-to-use inundation extraction from S1/S2}
+\label{sec:extract}
+
+\subsection{Operational and pre-built systems}
+The most reusable asset is the \emph{Copernicus Global Flood Monitoring} (GFM)
+service \citep{wagner2026gfm}, which maps flood extent fully automatically from
+every new Sentinel-1 scene in near-real time. Crucially for SW1, GFM is an
+\emph{ensemble} of three independent algorithms, and each algorithm exposes a
+per-pixel classification likelihood that is aggregated into an ensemble
+likelihood in $[0,100]$ \citep{krullikowski2023gfmlikelihood} - a ready template for
+the confidence layer WP2 requires. For supervised learning, \emph{Sen1Floods11}
+\citep{bonafilia2020sen1floods11} and the newer \emph{STURM-Flood}
+\citep{notarangelo2025sturmflood} provide georeferenced S1/S2 chips with expert flood
+labels, and analysis-ready S1 cubes remove preprocessing burden \citep{ghosh2023star}.
+
+\subsection{Classical automatic thresholding (the low-risk baseline)}
+For Sentinel-1, open water is a specular reflector and forms the low mode of a
+bimodal backscatter histogram, so Otsu's method \citep{otsu1979} delineates it
+without labels. Otsu degrades when water occupies $<\!10\%$ of a scene; the
+\emph{split-based} family \citep{chini2017splitbased,liang2020local} fixes this
+by tiling the scene and retaining thresholds only from tiles with a clearly
+bimodal histogram. Self-adaptive Otsu variants add a distance-block step for the
+same reason \citep{tan2023otsublock}, and operational large-area S1 pipelines
+report $\sim\!94\%$ overall accuracy \citep{cao2019operational,toma2024complementary}.
+
+\subsection{Optical (S2) indices}
+Open water is extracted with spectral water indices - NDWI \citep{mcfeeters1996ndwi},
+MNDWI \citep{xu2006mndwi} and AWEI \citep{feyisa2014awei}:
+\begin{align}
+\mathrm{NDWI}  &= \frac{\rho_{\text{green}}-\rho_{\text{NIR}}}
+                        {\rho_{\text{green}}+\rho_{\text{NIR}}}, &
+\mathrm{MNDWI} &= \frac{\rho_{\text{green}}-\rho_{\text{SWIR1}}}
+                        {\rho_{\text{green}}+\rho_{\text{SWIR1}}},\\
+\mathrm{AWEI_{nsh}} &= 4(\rho_{\text{green}}-\rho_{\text{SWIR1}})
+                       -(0.25\rho_{\text{NIR}}+2.75\rho_{\text{SWIR2}}). &&
+\end{align}
+Inter-comparisons find no single index optimal everywhere; AWEI$_{\text{nsh}}$
+and MNDWI are robust defaults while AWEI$_{\text{sh}}$ is threshold-sensitive
+\citep{girma2025waterindex}. Soft / fuzzy integration of several spectral
+features improves the hard-threshold baseline \citep{goffi2020softs2}, and
+dedicated flood indices exist \citep{farhadi2025sfmi}.
+
+\subsection{Confidence: easy versus complicated cases}
+Beyond the GFM ensemble likelihood, \emph{class-ambiguity indices} quantify how
+close a pixel is to the decision boundary and drive active-learning sample
+selection \citep{lee2024ambiguity}; the same signal flags the hard cases that
+T2.2(d) must analyse.
+
+\paragraph{Answer to Q1.} Yes. A pragmatic SW1 starts from S1-Otsu/split and
+S2-index baselines (transparent, label-free), adds a pre-trained DL or GFM-style
+ensemble for confidence, and reserves fine-tuning for the difficult bank zones.
+
+\section{Q2 - Is unsupervised sub-pixel water classification realistic?}
+\label{sec:subpixel}
+
+The IARSR error is dominated by the few mixed pixels at the waterline, so
+sub-pixel methods are high-leverage exactly where they matter. Soft classification
+unmixes a pixel into endmember fractions; sub-pixel mapping then allocates the
+water fraction spatially \citep{huang2018review}. Demonstrations directly relevant
+to us include heterogeneous-area sub-pixel water from S2 that explicitly models
+intra-class spectral variability \citep{jiang2023subpixel}, global $10$\,m water
+\emph{fraction} mapping in Google Earth Engine \citep{wang2025dswf}, fully
+\emph{unsupervised} object-based unmixing \citep{zhang2025unmixing}, and
+unsupervised sub-pixel water at coarse resolution \citep{wang2019olci}. For
+river geometry specifically, sub-pixel wetted-width estimation via a CNN
+\citep{ling2019riverwidth}, sub-pixel reconstruction of river boundaries
+\citep{niroumandjadidi2017riverboundary} and MESMA-based super-resolution
+\citep{yang2022mesma} are the closest analogues to the bank refinement SW1 needs.
+
+\paragraph{Known limits.} Unmixing requires reliable water/land endmembers;
+water-shadow spectral overlap in S2 is severe; local endmember dependence harms
+transferability.
+
+\paragraph{Answer to Q2.} Partially. Unsupervised sub-pixel water mapping is
+realistic as a \emph{targeted refinement of the bank buffer}, emitting a water
+\emph{fraction} (0-1) that doubles as confidence, but it is not robust enough to
+be the whole-scene classifier in the first iteration.
+
+\section{Q3 - Refining an S2 waterline with a VHR DTM}
+\label{sec:refine}
+
+Two literatures apply. In the coastal domain, the ``waterline\,$+$\,DEM /
+tidal-correction'' approach snaps a noisy optical waterline onto a high-resolution
+DEM and assigns it an elevation
+\citep{huang2020coastline,dai2019coastline,vos2023benchmark,tsai2023tidalflat};
+the correction is site-specific, mirroring SW1's adaptability requirement. In the
+riverine domain the DTM additionally turns extent into a water level.
+
+\subsection{FwDET: floodwater elevation from extent $+$ DEM}
+The Floodwater Depth Estimation Tool \citep{cohen2019fwdet} assigns each flooded
+cell the elevation of its \emph{nearest inundation-boundary cell} as the local
+water-surface elevation (WSE), then computes depth $d = \text{WSE}-\text{DEM}$.
+v2.0 replaces the iterative neighbourhood search with a non-iterative cost
+allocation (and a high-cost mask over permanent water to avoid drawing elevation
+across rivers), giving a $\sim\!15\times$ speed-up and mean absolute differences of
+$0.18$\,m (coastal, $1$\,m DEM) and $0.31$\,m (riverine, $10$\,m DEM). The
+nearest-boundary assignment is reproducible with an exact Euclidean distance
+transform.
+
+\subsection{HAND: a terrain-only, invertible area\,$\leftrightarrow$\,stage model}
+HAND \citep{nobre2011hand} re-expresses a DEM as the vertical drop from each cell
+to its nearest hydrologically connected stream cell. For an in-channel stage $s$,
+the inundation extent is simply
+\begin{equation}
+\Omega(s) = \{(x,y) : 0 \le \HAND(x,y) \le s\},
+\label{eq:hand}
+\end{equation}
+which makes the area-stage relationship explicit and invertible from terrain
+alone. Optionally a synthetic rating curve couples stage to discharge through
+Manning's equation,
+\begin{equation}
+Q(s) = \tfrac{1}{n}\,A(s)\,R(s)^{2/3}\,S_0^{1/2},
+\label{eq:manning}
+\end{equation}
+with roughness $n$, flow area $A$, hydraulic radius $R$ and bed slope $S_0$. HAND
+underpins the US National Water Model flood service; evaluations stress strong
+sensitivity to the stream-network definition, to $n$, and to DEM quality in
+low-relief terrain \citep{johnson2019nwmhand,thalakkottukara2024hand} - arguments for
+using our VHR DTM and for per-reach calibration. Fusing S2 with a DEM to clean the
+optical river mask is likewise established \citep{gui2022riverchannel}.
+
+\paragraph{Answer to Q3.} Yes. The DTM plays two roles: a geometric prior that
+snaps/cleans the noisy S2 waterline, and an elevation model (HAND or FwDET) that
+converts a classified extent into a water level. Both have open implementations.
+
+\section{Q4 - Inundation-area\,$\leftrightarrow$\,water-level relationships}
+\label{sec:iarsr}
+
+\subsection{At gauging-station points}
+The direct ancestor of SW1 is the Inundation-Area-Lake-Level Rating (IALLR)
+curve built from a DEM \citep{pan2013iallr}: the area-level curve is read off the
+terrain and inverted to retrieve level from a satellite-measured area, validated
+against a USGS gauge at $\mathrm{RMSE}\approx 0.12$\,m. The river analogue, RIA-WSE
+rating curves, classifies inundation with Otsu inside per-gauge polygons,
+benchmarks twenty Landsat water indices, builds the curve from a topobathymetric
+DEM, and was tested at six Upper-Mississippi gauges \citep{pan2024riawse}; this is
+the closest published template to our exact SW1 design. Flood elevation-discharge
+rating curves connect the relationship to the gauge record in gauged watersheds
+\citep{jung2014simplified}.
+
+Formally, over an area of interest the inundated area is a monotone function of
+level,
+\begin{equation}
+A(h) = a_{\text{pix}}\,\bigl|\{(x,y): z(x,y) \le h\}\bigr|,
+\label{eq:Ah}
+\end{equation}
+with $z$ the DTM (absolute level) or HAND (stage) and $a_{\text{pix}}$ the pixel
+area. Because $A$ is non-decreasing it is invertible; given a measured area
+$\hat A$ the estimated level is the smallest $h$ reaching it,
+$\hat h = \min\{h : A(h) \ge \hat A\}$.
+
+\subsection{Between gauging stations}
+Where no gauge exists, water level is transferred spatially: reach-based
+regression / kriging chains WSE between neighbouring reaches
+\citep{halicki2026reach}, while 1-D hydraulic backwater profiles (e.g.\
+HEC-RAS) give the physically consistent longitudinal surface, including backwater
+\citep{shustikova2019hecras}.
+
+\subsection{DTM-based simulation to synthesise relationships}
+When satellite revisits are sparse, hydraulic/geomorphic models densify the
+area\,$\leftrightarrow$\,level pairs. HAND-versus-hydrodynamic comparisons
+quantify when the cheap terrain-only relationship suffices and when 2-D
+hydraulics are needed \citep{thalakkottukara2024hand}, and model behaviour depends
+strongly on DEM resolution and topography
+\citep{shustikova2019hecras,moghim2023floodmodel}.
+
+\paragraph{Answer to Q4.} Yes, directly. The DEM-built IARSR/RIA-WSE rating curve
+is exactly SW1's target and is validated at decimetre RMSE; between-gauge transfer
+and DTM-based simulation are well-established complements.
+
+\subsection{Bridge to SW2}
+The IARSR table is precisely the remote-sensing-derived feature the SW2 LSTM is
+meant to consume at training time. Relevant SW2 evidence includes upstream-informed
+downstream LSTM prediction \citep{kim2026downstream}, trend-classification-enhanced
+LSTM for extremes \citep{luo2025classlstm}, and CNN-LSTM for ungauged basins
+\citep{lee2025cnnlstm}.
+
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

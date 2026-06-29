@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartflood"
+version = "0.1.0"
+description = "SMART_FLOOD WP2 / SW1 prototype: inundation-area to water-level (IARSR) from DTM + Sentinel-1/-2"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "BSS / SMART_FLOOD WP2" }]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "scikit-image>=0.21",
+    "pandas>=2.0",
+]
+
+[project.optional-dependencies]
+geo = ["rasterio>=1.3", "shapely>=2.0", "pysheds>=0.3"]
+viz = ["matplotlib>=3.7"]
+dev = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
