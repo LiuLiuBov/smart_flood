@@ -30,7 +30,7 @@ Our setting is deliberately data-lean and fully data-driven: a **single-date DTM
 - **Self-adaptive Otsu + distance-block** automatic S1 water extraction — handles the case where water is a *small* fraction of the scene (the standard Otsu failure mode below ~10% water). ([MDPI RS 2023](https://www.mdpi.com/2072-4292/15/10/2690))
 - **Operational large-area S1 flood detection** (Twele et al. style) and **split-based / local thresholding** that tiles the scene and finds bimodal tiles for robust thresholds (Kittler–Illingworth / Otsu). ([MDPI Water 2019](https://www.mdpi.com/2073-4441/11/4/786); [local thresholding, ISPRS J 2019](https://www.sciencedirect.com/science/article/abs/pii/S0924271619302540))
 - **Comparative S1 approaches & performance** — complementary thresholding vs. change detection vs. DL; good for choosing the baseline and documenting expected accuracy (~94% OA reported). ([Eur. J. Remote Sens. 2024](https://www.tandfonline.com/doi/full/10.1080/22797254.2024.2414004))
-- Practical note on preprocessing/hyperparameter sensitivity for SAR flood + depth. ([arXiv 2025](https://arxiv.org/pdf/2510.11305))
+- Practical note on preprocessing/hyperparameter sensitivity for SAR flood + depth — Travert et al., *Evaluating the effects of preprocessing, method selection, and hyperparameter tuning on SAR-based flood mapping and water depth estimation*. ([arXiv:2510.11305, 2025](https://arxiv.org/abs/2510.11305))
 
 ### 1.3 S2 optical extraction & indices
 - **Water-index comparison (NDWI / MNDWI / AWEI_sh / AWEI_nsh)** — no single index wins everywhere; AWEI_nsh best overall, MNDWI strong; AWEIsh threshold-sensitive. Directly informs which index(es) to default to and where to expect trouble (shadows, built-up, turbid water). ([H2Open 2025](https://iwaponline.com/h2open/article/8/5/402/109357/); index identification study, [Sci. Total Env-adjacent, 2024](https://www.sciencedirect.com/science/article/pii/S2352938524002313))
@@ -38,7 +38,7 @@ Our setting is deliberately data-lean and fully data-driven: a **single-date DTM
 - **SFMI**, a dedicated S2 flood-mapping index. ([Computers & Geosciences 2024](https://www.sciencedirect.com/science/article/abs/pii/S0098300424002255))
 
 ### 1.4 Confidence / "easy vs. complicated" cases (a WP2 requirement)
-- **Class-ambiguity indices + deep active learning** for multispectral flood mapping — an explicit, reusable way to flag low-confidence / hard-to-classify pixels, matching SW1's mandate to "assign confidence levels". ([arXiv 2024](https://arxiv.org/pdf/2404.19043))
+- **Class-ambiguity indices + deep active learning** for multispectral flood mapping (Lee & Li) — an explicit, reusable way to flag low-confidence / hard-to-classify pixels, matching SW1's mandate to "assign confidence levels". ([Remote Sensing of Environment 309:114213, 2024](https://doi.org/10.1016/j.rse.2024.114213))
 - GFM ensemble likelihood (§1.1) is the operational analogue.
 
 **Takeaway for T2.2:** start with S1-Otsu + S2-index baselines (fast, transparent, no labels); add a pre-trained Sen1Floods11/GFM-style classifier for confidence; reserve DL fine-tuning for the *low-accuracy bank zones* identified in T2.2(d).
@@ -144,12 +144,12 @@ This is the conceptual heart of SW1. Two complementary literatures apply.
 7. Operational large-area S1 flood detection, MDPI Water 2019 — https://www.mdpi.com/2073-4441/11/4/786
 8. Local thresholding S1 flood delineation, ISPRS J 2019 — https://www.sciencedirect.com/science/article/abs/pii/S0924271619302540
 9. Complementary S1 flood approaches, Eur. J. Remote Sens. 2024 — https://www.tandfonline.com/doi/full/10.1080/22797254.2024.2414004
-10. SAR flood + depth preprocessing sensitivity, 2025 — https://arxiv.org/pdf/2510.11305
+10. Travert et al., SAR flood + depth preprocessing/hyperparameter sensitivity, arXiv:2510.11305, 2025 — https://arxiv.org/abs/2510.11305
 11. S2 water-index evaluation, H2Open 2025 — https://iwaponline.com/h2open/article/8/5/402/109357/
 12. Best method for surface water in S2, 2024 — https://www.sciencedirect.com/science/article/pii/S2352938524002313
 13. Automated S2 flood mapping, soft water features, 2019 — https://www.sciencedirect.com/science/article/pii/S0303243419303952
 14. SFMI flood index for S2, Computers & Geosciences 2024 — https://www.sciencedirect.com/science/article/abs/pii/S0098300424002255
-15. Class-ambiguity indices + active learning, 2024 — https://arxiv.org/pdf/2404.19043
+15. Lee & Li, Class-ambiguity indices + active learning, Remote Sensing of Environment 309:114213, 2024 — https://doi.org/10.1016/j.rse.2024.114213
 
 **Unsupervised / subpixel water (§2)**
 16. Sub-pixel surface water in heterogeneous areas (Jinshui), MDPI Water 2023 — https://www.mdpi.com/2073-4441/15/8/1446
